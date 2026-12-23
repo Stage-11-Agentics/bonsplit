@@ -658,6 +658,15 @@ struct SplitContainerView<Content: View, EmptyContent: View, TrailingAccessory: 
             lastAppliedPosition = clampedStatePosition
         }
 
+        private func applyModelRatioBeforeInitialPlacement(in splitView: NSSplitView) {
+            guard !didApplyInitialDividerPosition, !isAnimating,
+                  splitView.arrangedSubviews.count >= 2 else { return }
+            let availableSize = splitAvailableSize(in: splitView)
+            guard availableSize > 0 else { return }
+            // The layout pass under way goes on into the panes, so none is forced here.
+            setPositionSafely(availableSize * splitState.dividerPosition, in: splitView, layout: false)
+        }
+
         func splitViewWillResizeSubviews(_ notification: Notification) {
             guard let splitView = notification.object as? NSSplitView else { return }
             // If the left mouse button isn't down, this can't be an interactive divider drag.
@@ -778,7 +787,12 @@ struct SplitContainerView<Content: View, EmptyContent: View, TrailingAccessory: 
             }.joined(separator: " ")
             dlog("split.didResize split=\(splitState.id.uuidString.prefix(5)) orient=\(splitState.orientation == .horizontal ? "H" : "V") container=\(Int(splitView.frame.width))x\(Int(splitView.frame.height)) subs=[\(subframes)] anim=\(isAnimating ? 1 : 0) sync=\(isSyncingProgrammatically ? 1 : 0)")
 #endif
-            if isSyncingProgrammatically || splitContainerProgrammaticSyncDepth > 0 {
+            if isSyncingProgrammatically { return }
+            if splitContainerProgrammaticSyncDepth > 0 {
+                // Another split is placing its divider and laying this one out. When that is this
+                // split's first size, AppKit has just made it 50/50. Take the model's ratio now:
+                // waiting for the initial placement lets the panes see a size that is not theirs.
+                applyModelRatioBeforeInitialPlacement(in: splitView)
                 return
             }
             // Prevent stale drag state from persisting through programmatic/async resizes.
