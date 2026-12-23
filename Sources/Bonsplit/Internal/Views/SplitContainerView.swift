@@ -857,6 +857,9 @@ struct SplitContainerView<Content: View, EmptyContent: View, TrailingAccessory: 
                         "divider.resizeIgnored split=\(splitState.id.uuidString.prefix(5)) eventType=\(eventType) leftDown=\(leftDown ? 1 : 0) isDragging=\(isDragging ? 1 : 0) normalized=\(String(format: "%.3f", normalizedPosition)) model=\(String(format: "%.3f", self.splitState.dividerPosition))"
                     )
 #endif
+                    // syncPosition leaves a divider within 1% alone. The initial placement does not, so
+                    // a first size gets the exact ratio here and the panes do not move again.
+                    self.applyModelRatioBeforeInitialPlacement(in: splitView)
                     let statePosition = self.splitState.dividerPosition
                     // Re-assert synchronously. setPositionSafely sets isSyncingProgrammatically=true,
                     // so the recursive splitViewDidResizeSubviews call is caught by the guard above.
